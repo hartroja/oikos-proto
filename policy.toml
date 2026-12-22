@@ -1,0 +1,85 @@
+# Oikos Protocol — Household Policy (v0.1)
+
+[house]
+name = "Oikos Home"
+data_dir = "/var/lib/oikosd"
+alpn = "oikos-proto/0.1"
+# Use ["default"] for zero-setup public Iroh relays (traffic stays E2E encrypted,
+# though public relays see IP/timing metadata and control uptime), or replace with
+# your own self-hosted oikos-relay URL (e.g. ["https://relay.yourdomain.com"]).
+relays = [
+  "default"
+]
+
+[authority]
+failover_hours = 168 # 7 days dead-man failover
+succession_veto_hours = 72 # 3-day veto window before permanent kill-switch takeover
+recovery_public_key = "ed25519:REPLACE_WITH_OFFLINE_RECOVERY_PUBKEY"
+
+[[authority.chain]]
+rank = 1
+role = "primary"
+member_id = "adult1"
+public_key = "ed25519:REPLACE_WITH_ADULT1_PUBKEY"
+away_mode = false
+
+[[authority.chain]]
+rank = 2
+role = "co_custodian"
+member_id = "adult2"
+public_key = "ed25519:REPLACE_WITH_ADULT2_PUBKEY"
+
+[[authority.chain]]
+rank = 3
+role = "fallback_adult"
+member_id = "adult3"
+public_key = "ed25519:REPLACE_WITH_ADULT3_PUBKEY"
+
+[members.adult1]
+db_file = "vaults/adult1.db"
+accountability_readers = ["adult2"]
+
+[members.adult2]
+db_file = "vaults/adult2.db"
+accountability_readers = ["adult1"]
+
+[members.kid_1]
+db_file = "vaults/kid_1.db"
+custodians = ["adult1", "adult2"]
+accountability_readers = ["adult1", "adult2"]
+
+[vaults.family_archive]
+db_file = "vaults/family_archive.db"
+local_only = true
+readers = ["adult1", "adult2", "kid_1"]
+writers = ["adult1", "adult2"]
+
+[[devices]]
+name = "adult1-android"
+owner = "adult1"
+public_key = "ed25519:REPLACE_WITH_ANDROID_ENDPOINT_ID"
+lease_ttl_hours = 72
+allowed_prefixes = ["adult1/", "family_archive/"]
+can_export = true
+
+[[devices]]
+name = "adult2-iphone"
+owner = "adult2"
+public_key = "ed25519:REPLACE_WITH_IPHONE_ENDPOINT_ID"
+lease_ttl_hours = 72
+allowed_prefixes = ["adult2/", "family_archive/"]
+can_export = true
+
+[[devices]]
+name = "kid1-handheld"
+owner = "kid_1"
+public_key = "ed25519:REPLACE_WITH_HANDHELD_ENDPOINT_ID"
+lease_ttl_hours = 24
+allowed_prefixes = ["kid_1/saves/", "kid_1/drawings/"]
+can_export = false
+
+[[communities]]
+name = "Local Community"
+endpoint_id = "ed25519:REPLACE_WITH_COMMUNITY_ENDPOINT_ID"
+relay_url = "https://relay.example.org"
+allowed_members = ["adult1", "adult2"]

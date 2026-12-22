@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oikos Home — Household Dashboard</title>
+<style>
+:root {
+  --bg: #111418;
+  --panel: #1a1f26;
+  --panel-alt: #212832;
+  --border: #2e3744;
+  --text: #e8ecf1;
+  --muted: #9aa7b8;
+  --accent: #d9a05b;
+  --ok: #3fb97c;
+  --warn: #e5a93c;
+  --danger: #e05d5d;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+header h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+}
+.meta { font-size: 0.84rem; color: var(--muted); font-family: var(--mono); }
+main {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  gap: 18px;
+}
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+}
+.card.wide { grid-column: 1 / -1; }
+.card h2 {
+  margin: 0 0 12px;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-family: var(--mono);
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+}
+.badge.ok { color: var(--ok); border-color: var(--ok); }
+.badge.warn { color: var(--warn); border-color: var(--warn); }
+.badge.danger { color: var(--danger); border-color: var(--danger); }
+button {
+  background: var(--panel-alt);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 12px;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: #111418; border-color: var(--accent); font-weight: 600; }
+button.ok { border-color: var(--ok); color: var(--ok); }
+button.danger { border-color: var(--danger); color: var(--danger); }
+button.sm { padding: 4px 8px; font-size: 0.78rem; }
+input, select, textarea {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 0.84rem;
+  font-family: var(--sans);
+}
+textarea { width: 100%; min-height: 76px; font-family: var(--mono); font-size: 0.8rem; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+th, td {
+  text-align: left;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+th { color: var(--muted); font-weight: 600; }
+.mono { font-family: var(--mono); font-size: 0.77rem; word-break: break-all; }
+.empty { color: var(--muted); font-style: italic; padding: 10px 0; }
+.viewer {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 10px;
+  display: none;
+}
+.viewer pre {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+}
+.split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 0.83rem; color: var(--muted); }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+.tab-btn.active { background: var(--accent); color: #111418; border-color: var(--accent); font-weight: 600; }
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+.toast {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  background: var(--panel-alt);
+  border: 1px solid var(--accent);
+  color: var(--text);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  display: none;
+  z-index: 50;
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="houseName">Oikos Home</h1>
+    <div class="meta" id="nodeMeta">Connecting to home node...</div>
+  </div>
+  <div class="row" style="margin:0">
+    <span class="badge" id="peerBadge">peer: —</span>
+    <button onclick="refreshAll()">Refresh</button>
+  </div>
+</header>
+
+<main>
+  <!-- Urgent Kill-Switch / Permanent Succession Banner (shown whenever a succession is pending) -->
+  <section class="card wide" id="successionBanner" style="display:none;border-color:var(--danger)">
+    <h2>
+      Emergency Permanent Takeover Active
+      <span class="badge danger" id="successionStatusBadge">—</span>
+    </h2>
+    <div id="successionDetail" class="meta" style="margin-bottom:10px"></div>
+    <div class="row">
+      <button class="ok" id="vetoBtn" onclick="vetoSuccession()" style="display:none">I'm Okay — Cancel Takeover</button>
+      <button class="primary" id="cosignBtn" onclick="cosignSuccession()" style="display:none">Co-Sign Emergency Takeover</button>
+      <button class="danger" id="finalizeBtn" onclick="finalizeSuccession()" style="display:none">Complete Permanent Takeover</button>
+    </div>
+  </section>
+
+  <!-- 1. Stepped Authority Hierarchy -->
+  <section class="card">
+    <h2>
+      Stepped Authority Chain
+      <span class="badge" id="activeAuthBadge">—</span>
+    </h2>
+    <div class="row">
+      <button class="primary" id="awayToggleBtn" onclick="toggleRank1Away()">Toggle Rank 1 Away Mode</button>
+      <button onclick="recordCheckIn()">Check-In Now</button>
+      <button class="danger" id="initSuccessionBtn" onclick="initiateSuccession()" style="display:none">Initiate Permanent Succession</button>
+    </div>
+    <table>
+      <thead><tr><th>Rank</th><th>Member</th><th>Role</th><th>Status</th></tr></thead>
+      <tbody id="authorityBody"><tr><td colspan="4" class="empty">Loading...</td></tr></tbody>
+    </table>
+  </section>
+
+  <!-- 2. MailboxToken Gate -->
+  <section class="card">
+    <h2>
+      MailboxToken Gate
+      <span class="badge" id="revokedCountBadge">0 revoked</span>
+    </h2>
+    <div class="row">
+      <input id="mintSender" placeholder="Sender label (e.g. Alex)" style="flex:1">
+      <input id="mintRecipients" placeholder="Recipients (blank=all)" style="width:160px">
+      <button class="primary" onclick="mintToken()">Mint</button>
+    </div>
+    <div id="mintedOut" class="mono" style="margin-bottom:10px;color:var(--ok)"></div>
+    <div class="row">
+      <input id="revokeTokenId" placeholder="mbx_... token_id to revoke" style="flex:1">
+      <input id="revokeReason" placeholder="Reason" style="width:130px">
+      <button class="danger" onclick="revokeToken()">Revoke</button>
+    </div>
+    <div id="revokedList" class="mono" style="color:var(--muted)"></div>
+  </section>
+
+  <!-- 3. Front-Porch Mail Triage -->
+  <section class="card wide">
+    <h2>
+      Front-Porch Mail Triage
+      <span class="badge warn" id="porchSummaryBadge">0 held</span>
+    </h2>
+    <table>
+      <thead><tr><th>Status</th><th>Recipient</th><th>Sender</th><th>Subject &amp; Preview</th><th>Actions</th></tr></thead>
+      <tbody id="mailBody"><tr><td colspan="5" class="empty">No quarantined mail on the porch.</td></tr></tbody>
+    </table>
+  </section>
+
+  <!-- 4. Isolated Member Vault Explorer & Delivered Mail Reader -->
+  <section class="card wide">
+    <h2>
+      Member Vault &amp; Delivered Mail
+      <span class="badge" id="vaultScopeBadge">isolated</span>
+    </h2>
+    <div class="split">
+      <div>
+        <div class="row">
+          <select id="vaultMember" onchange="loadVaultRecords()"></select>
+          <input id="vaultPrefix" placeholder="Prefix (e.g. mail/)" style="flex:1">
+          <button onclick="loadVaultRecords()">List</button>
+          <button class="sm" onclick="filterVault('mail/')">Delivered Mail</button>
+          <button class="sm" onclick="filterVault('')">All</button>
+        </div>
+        <table>
+          <thead><tr><th>Path</th><th>Type</th><th>Size</th><th>By</th><th></th></tr></thead>
+          <tbody id="vaultBody"><tr><td colspan="5" class="empty">Select a vault to inspect.</td></tr></tbody>
+        </table>
+        <div id="vaultViewer" class="viewer">
+          <div class="row" style="justify-content:space-between;margin-bottom:4px">
+            <strong id="viewerTitle" class="mono"></strong>
+            <button class="sm" onclick="document.getElementById('vaultViewer').style.display='none'">Close</button>
+          </div>
+          <div id="viewerMeta" class="meta"></div>
+          <pre id="viewerBody"></pre>
+        </div>
+      </div>
+
+      <div>
+        <div class="meta" style="margin-bottom:8px">Save Record into Selected Vault (enforces device prefix lease)</div>
+        <div class="row">
+          <input id="putVaultPath" placeholder="Path (e.g. notes/todo.txt)" style="flex:1">
+        </div>
+        <div class="row">
+          <textarea id="putVaultText" placeholder="Record text content..."></textarea>
+        </div>
+        <div class="row">
+          <button class="primary" onclick="saveVaultRecord()">Save to Vault</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Shared Family Archive (local_only = true) -->
+  <section class="card wide">
+    <h2>
+      Shared Vault: family_archive
+      <span class="badge ok" id="sharedLocalBadge">local_only</span>
+    </h2>
+    <div class="split">
+      <div>
+        <div class="row">
+          <input id="sharedPrefix" placeholder="Filter prefix (optional)" style="flex:1">
+          <button onclick="loadSharedRecords()">Refresh Archive</button>
+        </div>
+        <table>
+          <thead><tr><th>Path</th><th>Size</th><th>Updated By</th><th></th></tr></thead>
+          <tbody id="sharedBody"><tr><td colspan="4" class="empty">No shared archive records yet.</td></tr></tbody>
+        </table>
+        <div id="sharedViewer" class="viewer">
+          <div class="row" style="justify-content:space-between;margin-bottom:4px">
+            <strong id="sharedViewerTitle" class="mono"></strong>
+            <button class="sm" onclick="document.getElementById('sharedViewer').style.display='none'">Close</button>
+          </div>
+          <pre id="sharedViewerBody"></pre>
+        </div>
+      </div>
+
+      <div>
+        <div class="meta" style="margin-bottom:8px">Add Record to family_archive (writers only)</div>
+        <div class="row">
+          <input id="putSharedPath" placeholder="Path (e.g. recipes/bread.txt)" style="flex:1">
+        </div>
+        <div class="row">
+          <textarea id="putSharedText" placeholder="Shared note or document text..."></textarea>
+        </div>
+        <div class="row">
+          <button class="primary" onclick="saveSharedRecord()">Save to family_archive</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Full Household Settings & Policy Editor (Active Authority Key Only — e.g. adult1.key) -->
+  <section class="card wide" id="settingsCard">
+    <h2>
+      Household Settings &amp; Policy
+      <span class="badge" id="deviceCountBadge">0 devices</span>
+    </h2>
+    <div id="settingsLockedNote" class="empty" style="display:none">
+      Settings are locked for device keys. Connect via <code>oikosctl tunnel --key adult1.key</code> (the active authority key) to configure household settings.
+    </div>
+    <div id="settingsEditor">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="openSettingsTab('house', this)">House &amp; Relays</button>
+      <button class="tab-btn" onclick="openSettingsTab('authority', this)">Authority Chain</button>
+      <button class="tab-btn" onclick="openSettingsTab('members', this)">Members</button>
+      <button class="tab-btn" onclick="openSettingsTab('vaults', this)">Shared Vaults</button>
+      <button class="tab-btn" onclick="openSettingsTab('devices', this)">Devices</button>
+      <button class="tab-btn" onclick="openSettingsTab('communities', this)">Communities</button>
+      <button class="tab-btn" onclick="openSettingsTab('bridges', this)">RSS Bridges</button>
+    </div>
+
+    <!-- Tab: House & Relays -->
+    <div id="tab-house" class="tab-pane active">
+      <div class="row">
+        <input id="setHouseName" placeholder="House Name" style="width:200px">
+        <input id="setHouseALPN" placeholder="ALPN (oikos-proto/0.1)" style="width:170px">
+        <input id="setFailoverHours" type="number" min="0" placeholder="Failover hours" style="width:130px" title="Dead-man failover hours">
+      </div>
+      <div class="row">
+        <input id="setHouseRelays" placeholder='Relays comma-separated ("default", custom URL, or blank for LAN-only)' style="flex:1">
+        <button class="primary" onclick="saveHouseSettings()">Save House Settings</button>
+      </div>
+      <div class="meta" id="setDataDirNote"></div>
+    </div>
+
+    <!-- Tab: Authority Chain -->
+    <div id="tab-authority" class="tab-pane">
+      <table>
+        <thead><tr><th>Rank</th><th>Role</th><th>Member ID</th><th>Public Key</th><th>Away</th></tr></thead>
+        <tbody id="settingsAuthBody"></tbody>
+      </table>
+      <div class="row" style="margin-top:10px">
+        <button onclick="addAuthorityRow()">+ Add Rank</button>
+        <button class="primary" onclick="saveAuthorityChain()">Save Authority Chain</button>
+      </div>
+    </div>
+
+    <!-- Tab: Members -->
+    <div id="tab-members" class="tab-pane">
+      <table>
+        <thead><tr><th>Member ID</th><th>DB File</th><th>Custodians</th><th>Accountability Readers</th><th></th></tr></thead>
+        <tbody id="settingsMembersBody"></tbody>
+      </table>
+      <div class="row" style="margin-top:10px">
+        <input id="memId" placeholder="member_id (e.g. kid_2)" style="width:140px">
+        <input id="memDB" placeholder="vaults/kid_2.db (optional)" style="width:180px">
+        <input id="memCustodians" placeholder="custodians (e.g. adult1,adult2)" style="flex:1">
+        <input id="memReaders" placeholder="accountability_readers" style="flex:1">
+        <button class="primary" onclick="upsertMember()">Save Member</button>
+      </div>
+    </div>
+
+    <!-- Tab: Shared Vaults -->
+    <div id="tab-vaults" class="tab-pane">
+      <table>
+        <thead><tr><th>Vault ID</th><th>DB File</th><th>Local Only</th><th>Readers</th><th>Writers</th><th></th></tr></thead>
+        <tbody id="settingsVaultsBody"></tbody>
+      </table>
+      <div class="row" style="margin-top:10px">
+        <input id="svId" placeholder="vault_id (e.g. media_archive)" style="width:160px">
+        <input id="svReaders" placeholder="readers (e.g. adult1,adult2,kid_1)" style="flex:1">
+        <input id="svWriters" placeholder="writers (e.g. adult1,adult2)" style="flex:1">
+        <label class="check"><input id="svLocalOnly" type="checkbox" checked> local_only</label>
+        <button class="primary" onclick="upsertSharedVault()">Save Vault</button>
+      </div>
+    </div>
+
+    <!-- Tab: Devices -->
+    <div id="tab-devices" class="tab-pane">
+      <div style="background:var(--bg);border:1px solid var(--accent);border-radius:8px;padding:12px;margin-bottom:14px">
+        <div style="font-weight:600;color:var(--accent);margin-bottom:6px">Easy Phone Pairing (One-Tap Invite Link &amp; QR Code)</div>
+        <div class="meta" style="margin-bottom:8px">Pick a family member to generate a 15-minute single-use QR code and link. No hex keys or commands needed on their phone.</div>
+        <div class="row">
+          <select id="pairOwner"></select>
+          <input id="pairName" placeholder="Phone nickname (e.g. Sarah's iPhone)" style="flex:1;min-width:180px">
+          <button class="primary" onclick="createPairingInvite()">+ Invite Family Phone</button>
+        </div>
+        <div id="pairResult" style="display:none;margin-top:10px;gap:14px;flex-wrap:wrap;align-items:center">
+          <div id="pairQR" style="background:#fff;padding:8px;border-radius:8px;line-height:0"></div>
+          <div style="flex:1;min-width:220px">
+            <div id="pairCode" style="font-size:1.1rem;font-weight:700;font-family:var(--mono)"></div>
+            <div id="pairMeta" class="meta" style="margin:4px 0 8px"></div>
+            <div class="row" style="margin-bottom:0">
+              <input id="pairLink" class="mono" readonly style="flex:1" onclick="this.select()">
+              <button class="primary sm" onclick="copyPairLink()">Copy Link</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <table>
+        <thead><tr><th>Name</th><th>Owner</th><th>TTL</th><th>Allowed Prefixes</th><th>Export</th><th>Actions</th></tr></thead>
+        <tbody id="devicesBody"><tr><td colspan="6" class="empty">Loading devices...</td></tr></tbody>
+      </table>
+      <details style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
+        <summary class="meta" style="cursor:pointer">Advanced: Add / Update Device Manually by Public Key</summary>
+        <div class="row" style="margin-top:8px">
+          <input id="devName" placeholder="Device name (e.g. adult2-iphone)" style="width:180px">
+          <select id="devOwner"></select>
+          <input id="devPubKey" placeholder="ed25519:... public key" style="flex:1;min-width:220px">
+        </div>
+        <div class="row">
+          <input id="devPrefixes" placeholder="Allowed prefixes (e.g. adult2/,family_archive/)" style="flex:1">
+          <input id="devTTL" type="number" value="72" min="1" style="width:90px" title="Lease TTL hours">
+          <label class="check"><input id="devExport" type="checkbox" checked> can_export</label>
+          <button class="primary" onclick="upsertDevice()">Add / Update Device</button>
+        </div>
+      </details>
+    </div>
+
+    <!-- Tab: Communities -->
+    <div id="tab-communities" class="tab-pane">
+      <table>
+        <thead><tr><th>Name</th><th>Endpoint ID</th><th>Relay URL</th><th>Allowed Members</th><th></th></tr></thead>
+        <tbody id="settingsCommBody"></tbody>
+      </table>
+      <div class="row" style="margin-top:10px">
+        <input id="commName" placeholder="Community name" style="width:160px">
+        <input id="commEndpoint" placeholder="ed25519:... endpoint_id" style="flex:1">
+        <input id="commRelay" placeholder="Relay URL (optional)" style="width:200px">
+        <input id="commMembers" placeholder="allowed_members (e.g. adult1,adult2)" style="width:190px">
+        <button class="primary" onclick="upsertCommunity()">Save Community</button>
+      </div>
+    </div>
+
+    <!-- Tab: RSS Bridges -->
+    <div id="tab-bridges" class="tab-pane">
+      <table>
+        <thead><tr><th>Name</th><th>URL</th><th>Recipient</th><th>Interval</th><th>Enabled</th><th></th></tr></thead>
+        <tbody id="settingsBridgeBody"></tbody>
+      </table>
+      <div class="row" style="margin-top:10px">
+        <input id="brName" placeholder="Bridge name" style="width:140px">
+        <input id="brURL" placeholder="RSS/Atom feed URL" style="flex:1">
+        <select id="brRecipient"></select>
+        <input id="brInterval" type="number" value="60" min="1" style="width:80px" title="Poll minutes">
+        <label class="check"><input id="brEnabled" type="checkbox" checked> enabled</label>
+        <button class="primary" onclick="upsertBridge()">Save Bridge</button>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <!-- 7. Read-Only Accountability Lens -->
+  <section class="card wide">
+    <h2>
+      Accountability Lens (Read-Only)
+      <span class="badge" id="chainBadge">—</span>
+    </h2>
+    <div class="row">
+      <label for="lensTarget">Target member:</label>
+      <select id="lensTarget" onchange="loadLens()"></select>
+      <button onclick="loadLens()">Inspect Log</button>
+      <span class="meta" id="lensMeta"></span>
+    </div>
+    <table>
+      <thead><tr><th>#</th><th>Timestamp</th><th>Actor</th><th>Action</th><th>Target</th><th>SHA-256 Hash</th></tr></thead>
+      <tbody id="lensBody"><tr><td colspan="6" class="empty">Select a member to inspect their hash-chained log.</td></tr></tbody>
+    </table>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let currentStatus = null;
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 3500);
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function decodeBase64UTF8(b64) {
+  if (!b64) return "";
+  try {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder("utf-8", {fatal: false}).decode(bytes);
+  } catch (_) {
+    return "(binary payload)";
+  }
+}
+
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  const data = await res.json();
+  if (!res.ok || !data.ok) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+
+function syncMemberSelect(id, members, preferred) {
+  const sel = document.getElementById(id);
+  const prev = sel.value;
+  sel.innerHTML = (members || []).map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+  if (prev && (members || []).includes(prev)) sel.value = prev;
+  else if (preferred && (members || []).includes(preferred)) sel.value = preferred;
+}
+
+async function loadStatus() {
+  const data = await api("/api/status");
+  currentStatus = data;
+  document.getElementById("houseName").textContent = data.house.name || "Oikos Home";
+  document.getElementById("nodeMeta").textContent = "EndpointID: " + data.endpoint_id + " | ALPN: " + data.house.alpn;
+  const peerLabel = data.peer.member_id + (data.peer.is_authority_key ? " [AUTHORITY KEY]" : (data.peer.device_name ? " (" + data.peer.device_name + ")" : ""));
+  document.getElementById("peerBadge").textContent = "peer: " + peerLabel;
+  document.getElementById("peerBadge").className = "badge " + (data.peer.is_authority_key ? "ok" : "");
+
+  const isActiveAuthKey = Boolean(data.peer.is_authority_key && data.authority.active.member.member_id === data.peer.member_id);
+  document.getElementById("settingsEditor").style.display = isActiveAuthKey ? "block" : "none";
+  document.getElementById("settingsLockedNote").style.display = isActiveAuthKey ? "none" : "block";
+
+  // Show permanent succession / kill-switch banner & controls
+  const succ = data.succession || {status: "none"};
+  const banner = document.getElementById("successionBanner");
+  const isSubordinateAuthKey = Boolean(data.peer.is_authority_key && data.authority.chain[0] && data.authority.chain[0].member_id !== data.peer.member_id);
+  document.getElementById("initSuccessionBtn").style.display = isSubordinateAuthKey ? "inline-block" : "none";
+
+  if (succ.status === "awaiting_cosign" || succ.status === "pending_veto") {
+    banner.style.display = "block";
+    document.getElementById("successionStatusBadge").textContent = succ.status.toUpperCase();
+    document.getElementById("successionDetail").textContent =
+      "Initiated by " + succ.initiated_by + " to promote " + succ.new_primary + " over " + succ.departed_member +
+      (succ.executable_after ? " | Executable after: " + succ.executable_after : " | Awaiting Rank 3 co-signature") +
+      (succ.reason ? " | Reason: " + succ.reason : "");
+    document.getElementById("vetoBtn").style.display = (data.peer.member_id === succ.departed_member) ? "inline-block" : "none";
+    document.getElementById("cosignBtn").style.display = (data.peer.is_authority_key && succ.status === "awaiting_cosign" && data.peer.member_id !== succ.initiated_by && data.peer.member_id !== succ.departed_member) ? "inline-block" : "none";
+    document.getElementById("finalizeBtn").style.display = (data.peer.is_authority_key && succ.status === "pending_veto" && data.peer.member_id === succ.new_primary) ? "inline-block" : "none";
+  } else {
+    banner.style.display = "none";
+  }
+
+  const active = data.authority.active;
+  const authBadge = document.getElementById("activeAuthBadge");
+  authBadge.textContent = active.member.member_id + (active.is_acting ? " (ACTING)" : " (PRIMARY)");
+  authBadge.className = "badge " + (active.is_acting ? "warn" : "ok");
+
+  const rank1 = data.authority.chain[0];
+  if (rank1) {
+    document.getElementById("awayToggleBtn").textContent =
+      rank1.away_mode ? "Disable Rank 1 Away Mode (" + rank1.member_id + ")" : "Enable Rank 1 Away Mode (" + rank1.member_id + ")";
+  }
+
+  document.getElementById("authorityBody").innerHTML = data.authority.chain.map(m => {
+    let st = m.currently_head ? '<span class="badge ok">ACTIVE</span>' : '<span class="badge">standby</span>';
+    if (m.dormant) st = '<span class="badge">DORMANT</span>';
+    if (m.away_mode) st = '<span class="badge warn">AWAY</span>';
+    else if (m.timed_out) st = '<span class="badge danger">FAILOVER TIMEOUT</span>';
+    return `<tr><td>Rank ${m.rank}</td><td>${esc(m.member_id)}</td><td>${esc(m.role)}</td><td>${st}</td></tr>`;
+  }).join("");
+
+  document.getElementById("porchSummaryBadge").textContent =
+    data.porch_summary.held_for_parent + " held_for_parent / " + data.porch_summary.pending + " pending";
+  document.getElementById("revokedCountBadge").textContent = data.revoked_tokens + " revoked";
+
+  const devs = data.devices || [];
+  document.getElementById("deviceCountBadge").textContent = devs.length + " devices";
+  document.getElementById("devicesBody").innerHTML = devs.length === 0
+    ? '<tr><td colspan="6" class="empty">No allowlisted devices.</td></tr>'
+    : devs.map(d => `<tr>
+        <td><strong>${esc(d.name)}</strong><div class="mono" style="color:var(--muted)">${esc((d.public_key || "").slice(0, 26))}…</div></td>
+        <td>${esc(d.owner)}</td>
+        <td>${d.lease_ttl_hours}h</td>
+        <td class="mono">${esc((d.allowed_prefixes || []).join(", "))}</td>
+        <td><span class="badge ${d.can_export ? "ok" : "warn"}">${d.can_export ? "yes" : "no"}</span></td>
+        <td><button class="danger sm" onclick="removeDevice('${esc(d.name)}')">Revoke</button></td>
+      </tr>`).join("");
+
+  syncMemberSelect("lensTarget", data.members, data.peer?.member_id);
+  syncMemberSelect("vaultMember", data.members, data.peer?.member_id);
+  syncMemberSelect("devOwner", data.members, data.peer?.member_id);
+  syncMemberSelect("pairOwner", data.members, data.members[1] || data.peer?.member_id);
+  syncMemberSelect("brRecipient", data.members, data.peer?.member_id);
+}
+
+function splitCSV(s) {
+  return String(s || "").split(",").map(x => x.trim()).filter(Boolean);
+}
+
+function openSettingsTab(name, btn) {
+  document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  const pane = document.getElementById("tab-" + name);
+  if (pane) pane.classList.add("active");
+  if (btn) btn.classList.add("active");
+}
+
+async function loadPolicySettings() {
+  const data = await api("/api/policy");
+  const pol = data.policy;
+  document.getElementById("setHouseName").value = pol.house.name || "";
+  document.getElementById("setHouseALPN").value = pol.house.alpn || "oikos-proto/0.1";
+  document.getElementById("setFailoverHours").value = pol.authority.failover_hours ?? 168;
+  document.getElementById("setHouseRelays").value = (pol.house.relays || []).join(", ");
+  document.getElementById("setDataDirNote").textContent = "data_dir: " + (pol.house.data_dir || "(default)");
+
+  const authBody = document.getElementById("settingsAuthBody");
+  authBody.innerHTML = (pol.authority.chain || []).map(a => `<tr>
+    <td><input class="ac-rank" type="number" value="${a.rank}" style="width:65px"></td>
+    <td><input class="ac-role" value="${esc(a.role)}" style="width:120px"></td>
+    <td><input class="ac-member" value="${esc(a.member_id)}" style="width:110px"></td>
+    <td><input class="ac-pub" value="${esc(a.public_key)}" style="width:100%"></td>
+    <td><input class="ac-away" type="checkbox" ${a.away_mode ? "checked" : ""}></td>
+  </tr>`).join("");
+
+  const members = pol.members || {};
+  document.getElementById("settingsMembersBody").innerHTML = Object.keys(members).sort().map(id => {
+    const m = members[id];
+    return `<tr>
+      <td><strong>${esc(id)}</strong></td>
+      <td class="mono">${esc(m.db_file)}</td>
+      <td class="mono">${esc((m.custodians || []).join(", "))}</td>
+      <td class="mono">${esc((m.accountability_readers || []).join(", "))}</td>
+      <td><button class="danger sm" onclick="removeMember('${esc(id)}')">Remove</button></td>
+    </tr>`;
+  }).join("");
+
+  const vaults = pol.vaults || {};
+  document.getElementById("settingsVaultsBody").innerHTML = Object.keys(vaults).sort().map(id => {
+    const v = vaults[id];
+    return `<tr>
+      <td><strong>${esc(id)}</strong></td>
+      <td class="mono">${esc(v.db_file)}</td>
+      <td><span class="badge ${v.local_only ? "ok" : "warn"}">${v.local_only ? "yes" : "no"}</span></td>
+      <td class="mono">${esc((v.readers || []).join(", "))}</td>
+      <td class="mono">${esc((v.writers || []).join(", "))}</td>
+      <td><button class="danger sm" onclick="removeSharedVault('${esc(id)}')">Remove</button></td>
+    </tr>`;
+  }).join("") || '<tr><td colspan="6" class="empty">No shared vaults configured.</td></tr>';
+
+  const comms = pol.communities || [];
+  document.getElementById("settingsCommBody").innerHTML = comms.map(c => `<tr>
+    <td><strong>${esc(c.name)}</strong></td>
+    <td class="mono">${esc((c.endpoint_id || "").slice(0, 26))}…</td>
+    <td class="mono">${esc(c.relay_url || "")}</td>
+    <td class="mono">${esc((c.allowed_members || []).join(", "))}</td>
+    <td><button class="danger sm" onclick="removeCommunity('${esc(c.name)}')">Remove</button></td>
+  </tr>`).join("") || '<tr><td colspan="5" class="empty">No allowlisted communities.</td></tr>';
+
+  const bridges = pol.bridges || [];
+  document.getElementById("settingsBridgeBody").innerHTML = bridges.map(b => `<tr>
+    <td><strong>${esc(b.name)}</strong></td>
+    <td class="mono">${esc(b.url)}</td>
+    <td>${esc(b.recipient)}</td>
+    <td>${b.poll_interval_minutes}m</td>
+    <td><span class="badge ${b.enabled ? "ok" : ""}">${b.enabled ? "on" : "off"}</span></td>
+    <td><button class="danger sm" onclick="removeBridge('${esc(b.name)}')">Remove</button></td>
+  </tr>`).join("") || '<tr><td colspan="6" class="empty">No RSS/Atom bridges configured.</td></tr>';
+}
+
+function addAuthorityRow() {
+  const tbody = document.getElementById("settingsAuthBody");
+  const nextRank = tbody.querySelectorAll("tr").length + 1;
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td><input class="ac-rank" type="number" value="${nextRank}" style="width:65px"></td>
+    <td><input class="ac-role" value="fallback_adult" style="width:120px"></td>
+    <td><input class="ac-member" placeholder="member_id" style="width:110px"></td>
+    <td><input class="ac-pub" placeholder="ed25519:..." style="width:100%"></td>
+    <td><input class="ac-away" type="checkbox"></td>`;
+  tbody.appendChild(tr);
+}
+
+async function saveHouseSettings() {
+  try {
+    const res = await api("/api/policy/house", {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        name: document.getElementById("setHouseName").value.trim(),
+        alpn: document.getElementById("setHouseALPN").value.trim(),
+        failover_hours: parseInt(document.getElementById("setFailoverHours").value, 10) || 0,
+        relays: splitCSV(document.getElementById("setHouseRelays").value)
+      })
+    });
+    showToast(res.note || "House settings saved");
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function saveAuthorityChain() {
+  const rows = Array.from(document.querySelectorAll("#settingsAuthBody tr"));
+  const chain = rows.map(r => ({
+    rank: parseInt(r.querySelector(".ac-rank").value, 10) || 0,
+    role: r.querySelector(".ac-role").value.trim(),
+    member_id: r.querySelector(".ac-member").value.trim(),
+    public_key: r.querySelector(".ac-pub").value.trim(),
+    away_mode: r.querySelector(".ac-away").checked
+  })).filter(x => x.member_id !== "");
+  try {
+    await api("/api/policy/authority", {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        failover_hours: parseInt(document.getElementById("setFailoverHours").value, 10) || 168,
+        chain
+      })
+    });
+    showToast("Authority chain saved");
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function upsertMember() {
+  const member_id = document.getElementById("memId").value.trim();
+  if (!member_id) { showToast("member_id is required"); return; }
+  try {
+    await api("/api/policy/members", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        member_id,
+        config: {
+          db_file: document.getElementById("memDB").value.trim(),
+          custodians: splitCSV(document.getElementById("memCustodians").value),
+          accountability_readers: splitCSV(document.getElementById("memReaders").value)
+        }
+      })
+    });
+    showToast("Saved member " + member_id);
+    document.getElementById("memId").value = "";
+    document.getElementById("memDB").value = "";
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function removeMember(id) {
+  try {
+    await api("/api/policy/members?id=" + encodeURIComponent(id), {method: "DELETE"});
+    showToast("Removed member " + id);
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function upsertSharedVault() {
+  const vault_id = document.getElementById("svId").value.trim();
+  if (!vault_id) { showToast("vault_id is required"); return; }
+  try {
+    await api("/api/policy/vaults", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        vault_id,
+        config: {
+          local_only: document.getElementById("svLocalOnly").checked,
+          readers: splitCSV(document.getElementById("svReaders").value),
+          writers: splitCSV(document.getElementById("svWriters").value)
+        }
+      })
+    });
+    showToast("Saved shared vault " + vault_id);
+    document.getElementById("svId").value = "";
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function removeSharedVault(id) {
+  try {
+    await api("/api/policy/vaults?id=" + encodeURIComponent(id), {method: "DELETE"});
+    showToast("Removed shared vault " + id);
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function upsertCommunity() {
+  const name = document.getElementById("commName").value.trim();
+  const endpoint_id = document.getElementById("commEndpoint").value.trim();
+  if (!name || !endpoint_id) { showToast("Community name and endpoint_id are required"); return; }
+  try {
+    await api("/api/policy/communities", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        community: {
+          name,
+          endpoint_id,
+          relay_url: document.getElementById("commRelay").value.trim(),
+          allowed_members: splitCSV(document.getElementById("commMembers").value)
+        }
+      })
+    });
+    showToast("Saved community " + name);
+    document.getElementById("commName").value = "";
+    document.getElementById("commEndpoint").value = "";
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function removeCommunity(name) {
+  try {
+    await api("/api/policy/communities?name=" + encodeURIComponent(name), {method: "DELETE"});
+    showToast("Removed community " + name);
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function upsertBridge() {
+  const name = document.getElementById("brName").value.trim();
+  const url = document.getElementById("brURL").value.trim();
+  if (!name || !url) { showToast("Bridge name and URL are required"); return; }
+  try {
+    await api("/api/policy/bridges", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        bridge: {
+          name,
+          kind: "rss",
+          url,
+          recipient: document.getElementById("brRecipient").value,
+          poll_interval_minutes: parseInt(document.getElementById("brInterval").value, 10) || 60,
+          enabled: document.getElementById("brEnabled").checked
+        }
+      })
+    });
+    showToast("Saved bridge " + name);
+    document.getElementById("brName").value = "";
+    document.getElementById("brURL").value = "";
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function removeBridge(name) {
+  try {
+    await api("/api/policy/bridges?name=" + encodeURIComponent(name), {method: "DELETE"});
+    showToast("Removed bridge " + name);
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function loadMail() {
+  const data = await api("/api/mail");
+  const tbody = document.getElementById("mailBody");
+  if (!data.envelopes || data.envelopes.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty">No quarantined mail on the porch.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.envelopes.map(e => {
+    const cls = e.status === "held_for_parent" ? "warn" : (e.status === "approved" ? "ok" : (e.status === "rejected" ? "danger" : ""));
+    const preview = decodeBase64UTF8(e.body).slice(0, 90);
+    const canTriage = e.status === "pending" || e.status === "held_for_parent";
+    const actions = canTriage
+      ? `<button class="ok sm" onclick="triage('${esc(e.envelope_id)}','approved')">Approve</button>
+         <button class="danger sm" onclick="triage('${esc(e.envelope_id)}','rejected')">Reject</button>`
+      : `<span class="meta">by ${esc(e.triaged_by || "—")}</span>`;
+    return `<tr>
+      <td><span class="badge ${cls}">${esc(e.status)}</span></td>
+      <td>${esc(e.recipient)}</td>
+      <td>${esc(e.sender_label)}<div class="mono">${esc(e.token_id)}</div></td>
+      <td><strong>${esc(e.subject || "(no subject)")}</strong><div class="meta">${esc(preview)}</div></td>
+      <td>${actions}</td>
+    </tr>`;
+  }).join("");
+}
+
+async function loadRevoked() {
+  const data = await api("/api/mail/tokens/revoked");
+  const el = document.getElementById("revokedList");
+  if (!data.revoked || data.revoked.length === 0) {
+    el.textContent = "No revoked tokens in memory.";
+    return;
+  }
+  el.innerHTML = data.revoked.map(r => `<div>${esc(r.token_id)} — ${esc(r.reason || "revoked")} (by ${esc(r.revoked_by)})</div>`).join("");
+}
+
+function filterVault(prefix) {
+  document.getElementById("vaultPrefix").value = prefix;
+  loadVaultRecords();
+}
+
+async function loadVaultRecords() {
+  const member = document.getElementById("vaultMember").value;
+  const prefix = document.getElementById("vaultPrefix").value.trim();
+  if (!member) return;
+  const tbody = document.getElementById("vaultBody");
+  const badge = document.getElementById("vaultScopeBadge");
+  try {
+    const url = "/api/vault/records?member=" + encodeURIComponent(member) + (prefix ? "&prefix=" + encodeURIComponent(prefix) : "");
+    const data = await api(url);
+    badge.textContent = member + ".db (" + (data.records || []).length + ")";
+    badge.className = "badge ok";
+    if (!data.records || data.records.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty">No records in this vault view.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = data.records.map(r => `<tr>
+      <td class="mono">${esc(r.path)}</td>
+      <td class="mono">${esc(r.content_type)}</td>
+      <td>${r.size_bytes} B</td>
+      <td>${esc(r.updated_by)}</td>
+      <td><button class="sm" onclick="openVaultRecord('${esc(member)}','${esc(r.path)}')">View</button></td>
+    </tr>`).join("");
+  } catch (err) {
+    badge.textContent = "ACCESS DENIED";
+    badge.className = "badge danger";
+    tbody.innerHTML = `<tr><td colspan="5" class="empty">${esc(err.message)}</td></tr>`;
+  }
+}
+
+async function openVaultRecord(member, path) {
+  try {
+    const data = await api("/api/vault/record?member=" + encodeURIComponent(member) + "&path=" + encodeURIComponent(path));
+    const rec = data.record;
+    const text = decodeBase64UTF8(rec.payload);
+    const viewer = document.getElementById("vaultViewer");
+    document.getElementById("viewerTitle").textContent = member + "/" + rec.path;
+    document.getElementById("viewerMeta").textContent = "updated_by=" + rec.updated_by + " | " + rec.updated_at;
+    let rendered = text;
+    if (rec.path.startsWith("mail/") && rec.content_type.includes("json")) {
+      try {
+        const env = JSON.parse(text);
+        rendered = "From: " + (env.sender_label || "unknown") +
+          "\nTo: " + (env.recipient || member) +
+          "\nSubject: " + (env.subject || "(no subject)") +
+          "\nStatus: " + (env.status || "") + (env.triaged_by ? " (approved by " + env.triaged_by + ")" : "") +
+          "\n\n" + decodeBase64UTF8(env.body);
+      } catch (_) {}
+    }
+    document.getElementById("viewerBody").textContent = rendered;
+    viewer.style.display = "block";
+  } catch (err) {
+    showToast("Error: " + err.message);
+  }
+}
+
+async function saveVaultRecord() {
+  const member = document.getElementById("vaultMember").value;
+  const path = document.getElementById("putVaultPath").value.trim();
+  const text = document.getElementById("putVaultText").value;
+  if (!path) { showToast("Enter a record path first"); return; }
+  try {
+    await api("/api/vault/record", {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({member, path, text})
+    });
+    showToast("Saved " + member + "/" + path);
+    document.getElementById("putVaultPath").value = "";
+    document.getElementById("putVaultText").value = "";
+    await Promise.all([loadVaultRecords(), loadLens()]);
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function loadSharedRecords() {
+  const prefix = document.getElementById("sharedPrefix").value.trim();
+  const tbody = document.getElementById("sharedBody");
+  try {
+    const url = "/api/vault/shared?vault=family_archive" + (prefix ? "&prefix=" + encodeURIComponent(prefix) : "");
+    const data = await api(url);
+    document.getElementById("sharedLocalBadge").textContent = data.local_only ? "local_only=true" : "exportable";
+    if (!data.records || data.records.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" class="empty">No shared archive records yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = data.records.map(r => `<tr>
+      <td class="mono">${esc(r.path)}</td>
+      <td>${r.size_bytes} B</td>
+      <td>${esc(r.updated_by)}</td>
+      <td><button class="sm" onclick="openSharedRecord('${esc(r.path)}')">View</button></td>
+    </tr>`).join("");
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="4" class="empty">${esc(err.message)}</td></tr>`;
+  }
+}
+
+async function openSharedRecord(path) {
+  try {
+    const data = await api("/api/vault/shared?vault=family_archive&path=" + encodeURIComponent(path));
+    document.getElementById("sharedViewerTitle").textContent = "family_archive/" + data.record.path;
+    document.getElementById("sharedViewerBody").textContent = decodeBase64UTF8(data.record.payload);
+    document.getElementById("sharedViewer").style.display = "block";
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function saveSharedRecord() {
+  const path = document.getElementById("putSharedPath").value.trim();
+  const text = document.getElementById("putSharedText").value;
+  if (!path) { showToast("Enter a path for family_archive"); return; }
+  try {
+    await api("/api/vault/shared", {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({vault: "family_archive", path, text})
+    });
+    showToast("Saved family_archive/" + path);
+    document.getElementById("putSharedPath").value = "";
+    document.getElementById("putSharedText").value = "";
+    await Promise.all([loadSharedRecords(), loadLens()]);
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function createPairingInvite() {
+  const owner = document.getElementById("pairOwner").value;
+  const device_name = document.getElementById("pairName").value.trim();
+  try {
+    const res = await api("/api/pairing/create", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({owner, device_name})
+    });
+    const box = document.getElementById("pairResult");
+    box.style.display = "flex";
+    document.getElementById("pairQR").innerHTML = res.qr_svg || "";
+    document.getElementById("pairCode").textContent = res.invite.code;
+    document.getElementById("pairMeta").textContent = "One-time invite for " + res.invite.owner + " (expires in 15 minutes). Scan with a phone camera or share the link:";
+    document.getElementById("pairLink").value = res.invite_url || "";
+    showToast("Created one-time invite " + res.invite.code);
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+function copyPairLink() {
+  const input = document.getElementById("pairLink");
+  input.select();
+  if (navigator.clipboard) navigator.clipboard.writeText(input.value).catch(() => {});
+  else document.execCommand("copy");
+  showToast("Invite link copied");
+}
+
+async function cosignSuccession() {
+  try {
+    await api("/api/authority/succession/cosign", {method: "POST"});
+    showToast("Co-signed emergency succession");
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function upsertDevice() {
+  const name = document.getElementById("devName").value.trim();
+  const owner = document.getElementById("devOwner").value;
+  const public_key = document.getElementById("devPubKey").value.trim();
+  const lease_ttl_hours = parseInt(document.getElementById("devTTL").value, 10) || 72;
+  const allowed_prefixes = document.getElementById("devPrefixes").value.split(",").map(s => s.trim()).filter(Boolean);
+  const can_export = document.getElementById("devExport").checked;
+  if (!name || !public_key) { showToast("Device name and public_key are required"); return; }
+  try {
+    await api("/api/policy/devices", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({device: {name, owner, public_key, lease_ttl_hours, allowed_prefixes, can_export}})
+    });
+    showToast("Saved device " + name);
+    document.getElementById("devName").value = "";
+    document.getElementById("devPubKey").value = "";
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function removeDevice(name) {
+  try {
+    await api("/api/policy/devices?name=" + encodeURIComponent(name), {method: "DELETE"});
+    showToast("Revoked device " + name);
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function loadLens() {
+  const target = document.getElementById("lensTarget").value;
+  if (!target) return;
+  try {
+    const data = await api("/api/lens?target=" + encodeURIComponent(target));
+    const lens = data.lens;
+    const badge = document.getElementById("chainBadge");
+    badge.textContent = lens.chain_valid ? "SHA-256 CHAIN VALID (" + lens.chain_length + ")" : "CHAIN TAMPERED";
+    badge.className = "badge " + (lens.chain_valid ? "ok" : "danger");
+    document.getElementById("lensMeta").textContent = "read_only=" + lens.read_only + " | head=" + (lens.head_hash || "").slice(0, 16) + "...";
+    const tbody = document.getElementById("lensBody");
+    if (!lens.entries || lens.entries.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty">No accountability log entries yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = lens.entries.map(e => `<tr>
+      <td>${e.seq}</td>
+      <td class="mono">${esc(e.timestamp)}</td>
+      <td>${esc(e.actor_id)}</td>
+      <td><span class="badge">${esc(e.action)}</span></td>
+      <td class="mono">${esc(e.target)}</td>
+      <td class="mono">${esc((e.entry_hash || "").slice(0, 18))}…</td>
+    </tr>`).join("");
+  } catch (err) {
+    document.getElementById("chainBadge").textContent = "ACCESS DENIED";
+    document.getElementById("chainBadge").className = "badge danger";
+    document.getElementById("lensBody").innerHTML = `<tr><td colspan="6" class="empty">${esc(err.message)}</td></tr>`;
+  }
+}
+
+async function toggleRank1Away() {
+  if (!currentStatus || !currentStatus.authority.chain[0]) return;
+  const r1 = currentStatus.authority.chain[0];
+  try {
+    await api("/api/authority/away", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({member_id: r1.member_id, away_mode: !r1.away_mode})
+    });
+    showToast("Updated away_mode for " + r1.member_id);
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function recordCheckIn() {
+  try {
+    await api("/api/authority/checkin", {method: "POST"});
+    showToast("Authority check-in recorded");
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function initiateSuccession() {
+  const reason = prompt("Reason for permanent succession (kill switch):", "Primary authority permanently unavailable");
+  if (reason === null) return;
+  try {
+    const res = await api("/api/authority/succession/initiate", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({reason})
+    });
+    showToast("Succession status: " + res.succession.status);
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function vetoSuccession() {
+  try {
+    await api("/api/authority/succession/veto", {method: "POST"});
+    showToast("Succession vetoed and cancelled");
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function finalizeSuccession() {
+  if (!confirm("Permanently promote successor to Rank 1, revoke departed member's devices, and transfer vault custody?")) return;
+  try {
+    await api("/api/authority/succession/finalize", {method: "POST"});
+    showToast("Permanent succession finalized");
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function triage(envelopeId, decision) {
+  try {
+    const res = await api("/api/mail/triage", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({envelope_id: envelopeId, decision: decision})
+    });
+    showToast(res.delivered_path ? "Approved & delivered to " + res.delivered_path : "Envelope " + decision);
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function mintToken() {
+  const sender = document.getElementById("mintSender").value.trim();
+  const recRaw = document.getElementById("mintRecipients").value.trim();
+  const recipients = recRaw ? recRaw.split(",").map(s => s.trim()).filter(Boolean) : [];
+  try {
+    const data = await api("/api/mail/tokens/mint", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({sender_label: sender, allowed_recipients: recipients})
+    });
+    document.getElementById("mintedOut").textContent = "Minted (" + data.token.token_id + "): " + data.encoded_token;
+    showToast("Minted MailboxToken " + data.token.token_id);
+    await loadLens();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function revokeToken() {
+  const tokenId = document.getElementById("revokeTokenId").value.trim();
+  const reason = document.getElementById("revokeReason").value.trim();
+  try {
+    await api("/api/mail/tokens/revoke", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({token_id: tokenId, reason: reason})
+    });
+    showToast("Revoked " + tokenId + " in memory");
+    document.getElementById("revokeTokenId").value = "";
+    await refreshAll();
+  } catch (err) { showToast("Error: " + err.message); }
+}
+
+async function refreshAll() {
+  try {
+    await loadStatus();
+    await Promise.all([loadPolicySettings(), loadMail(), loadRevoked(), loadVaultRecords(), loadSharedRecords(), loadLens()]);
+  } catch (err) {
+    showToast("Error: " + err.message);
+  }
+}
+
+refreshAll();
+</script>
+</body>
+</html>

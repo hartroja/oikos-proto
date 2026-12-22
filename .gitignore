@@ -1,0 +1,16 @@
+# Secrets & local runtime state
+*.key
+*.db
+*.db-wal
+*.db-shm
+vaults/
+oikos-config/
+
+# Build outputs
+dist/
+coverage.out
+*.test
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

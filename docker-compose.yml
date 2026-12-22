@@ -1,0 +1,68 @@
+# Oikos Protocol — Zero-Terminal Container Deployment (Docker & Podman Compose)
+#
+# Quickstart (no terminal setup commands needed):
+#   1. Start oikosd (QUIC on 41641/udp + web setup wizard & local PWA on 8088/tcp):
+#        docker compose up -d --build
+#   2. Open http://<your-server-ip>:8088 in your browser to run the 2-minute Setup Wizard
+#      and print your Family Safe Kit!
+#   3. Optional: also start the self-hosted WebSocket relay (+ bundled PWA on 3340/tcp):
+#        docker compose --profile relay up -d --build
+
+services:
+  oikosd:
+    build:
+      context: .
+      target: oikosd
+    image: oikosd:local
+    container_name: oikosd
+    restart: unless-stopped
+    # Note: For optimal LAN QUIC discovery / hole-punching on Linux/Pi, you can
+    # alternatively set `network_mode: host` instead of `ports:`.
+    ports:
+      - "41641:41641/udp"
+      - "8088:8088/tcp"
+    environment:
+      OIKOS_POLICY: /data/policy.toml
+      OIKOS_DATA_DIR: /data
+      OIKOS_BIND: 0.0.0.0:41641
+      # Serves the First-Run Setup Wizard on boot (if policy.toml doesn't exist yet),
+      # then automatically serves the static zero-secret PWA on http://<host-ip>:8088/.
+      OIKOS_PWA_LISTEN: ":8088"
+      OIKOS_PWA_DIR: "/pwa"
+      # Set to "true" if running strictly LAN-only without an external relay:
+      OIKOS_NO_RELAY: "false"
+    volumes:
+      - oikos_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  oikos-relay:
+    profiles: ["relay"]
+    build:
+      context: .
+      target: oikos-relay
+    image: oikos-relay:local
+    container_name: oikos-relay
+    restart: unless-stopped
+    ports:
+      - "3340:3340/tcp"
+    environment:
+      OIKOS_RELAY_LISTEN: ":3340"
+      # Serves the static zero-secret PWA at / on the same port as /relay
+      OIKOS_RELAY_PWA_DIR: "/pwa"
+      # Optional: comma-separated EndpointID allowlist to keep the relay private:
+      OIKOS_RELAY_ALLOW: ""
+      OIKOS_RELAY_RATE_BPS: "0"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  oikos_data:

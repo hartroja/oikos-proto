@@ -1,0 +1,8 @@
+# Drop-in Caddy reverse proxy for self-hosting oikos-relay with automatic Let's Encrypt HTTPS.
+# Replace relay.example.org with your own domain pointing to your relay server.
+#
+# Run: caddy run --config deploy/Caddyfile
+
+relay.example.org {
+	reverse_proxy 127.0.0.1:3340
+}

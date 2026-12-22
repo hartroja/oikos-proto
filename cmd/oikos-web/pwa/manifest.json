@@ -1,0 +1,9 @@
+{
+  "name": "Oikos Home",
+  "short_name": "Oikos",
+  "description": "Zero-install self-hosted household client over pure-Go QUIC WebSocket relay",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#111418",
+  "theme_color": "#d9a05b"
+}

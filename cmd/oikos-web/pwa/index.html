@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.json">
+<title>Oikos Home</title>
+<style>
+:root { --bg:#111418; --panel:#1a1f26; --panel-alt:#212832; --border:#2e3744; --text:#e8ecf1; --muted:#9aa7b8; --accent:#d9a05b; --ok:#3fb97c; --warn:#e5a93c; --danger:#e05d5d; --mono:ui-monospace,SFMono-Regular,Menlo,monospace; }
+* { box-sizing:border-box; }
+body { margin:0; padding:16px; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); max-width:1020px; margin:0 auto; line-height:1.45; }
+h1 { color:var(--accent); font-size:1.35rem; margin:0 0 4px; }
+h2 { font-size:1rem; margin:0 0 10px; padding-bottom:6px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.sub { color:var(--muted); font-size:0.88rem; margin:0 0 14px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; }
+.card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:14px; }
+.card.highlight { border-color:var(--accent); }
+.card.urgent { border-color:var(--danger); }
+.wide { grid-column:1 / -1; }
+label { display:block; font-size:0.82rem; color:var(--muted); margin:10px 0 4px; font-weight:600; }
+input, select, textarea { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:9px 10px; font-family:inherit; font-size:0.9rem; }
+input.mono-in { font-family:var(--mono); font-size:0.8rem; }
+textarea { min-height:70px; font-family:var(--mono); font-size:0.82rem; }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; }
+button { background:var(--panel-alt); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 14px; font-size:0.88rem; font-weight:600; cursor:pointer; }
+button.primary { background:var(--accent); color:#111418; border-color:var(--accent); }
+button.ok { background:var(--ok); color:#111418; border-color:var(--ok); }
+button.ok-outline { border-color:var(--ok); color:var(--ok); }
+button.danger { border-color:var(--danger); color:var(--danger); }
+button.danger-solid { background:var(--danger); color:#fff; border-color:var(--danger); }
+button.big { padding:12px 18px; font-size:1rem; width:100%; }
+button.sm { padding:5px 9px; font-size:0.78rem; }
+.badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:0.74rem; font-family:var(--mono); border:1px solid var(--border); background:var(--panel-alt); }
+.badge.ok { color:var(--ok); border-color:var(--ok); }
+.badge.warn { color:var(--warn); border-color:var(--warn); }
+.badge.danger { color:var(--danger); border-color:var(--danger); }
+table { width:100%; border-collapse:collapse; font-size:0.84rem; margin-top:8px; }
+th, td { text-align:left; padding:7px 5px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { color:var(--muted); }
+.mono { font-family:var(--mono); font-size:0.76rem; word-break:break-all; }
+.muted { color:var(--muted); font-size:0.84rem; }
+.viewer { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:10px; margin-top:8px; display:none; }
+.viewer pre { margin:6px 0 0; white-space:pre-wrap; word-break:break-word; font-family:var(--mono); font-size:0.78rem; }
+.qr-wrap { display:flex; flex-wrap:wrap; gap:16px; align-items:center; background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:14px; margin-top:10px; }
+.qr-box { background:#fff; padding:8px; border-radius:8px; line-height:0; }
+.modal-bg { position:fixed; inset:0; background:rgba(0,0,0,0.72); display:none; align-items:center; justify-content:center; padding:16px; z-index:100; }
+.modal { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:20px; max-width:560px; width:100%; max-height:90vh; overflow:auto; }
+.divider { border:0; border-top:1px solid var(--border); margin:14px 0; }
+#inviteCard, #dashboard, #invitePhoneCard, #successionBanner { display:none; }
+</style>
+</head>
+<body>
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+  <div>
+    <h1 id="pageTitle">Oikos Home</h1>
+    <div id="status" class="muted">Starting secure connection engine...</div>
+  </div>
+  <div id="topActions" style="display:none" class="row">
+    <span class="badge ok" id="connectedAs">—</span>
+    <button class="sm" onclick="refreshAll()">Refresh</button>
+    <button class="sm danger" onclick="disconnectNode()">Sign Out</button>
+  </div>
+</div>
+
+<!-- ONE-TAP INVITE LANDING SCREEN (shown automatically when opening a QR / invite link) -->
+<div id="inviteCard" class="card highlight">
+  <h2>You've Been Invited to Join Oikos Home <span class="badge ok">One-Tap Setup</span></h2>
+  <p class="muted">Tap the button below to securely pair this phone with your family server. A private key will be created automatically and kept right here on your device.</p>
+  <label for="inviteDeviceName">Give this phone or tablet a friendly name (optional)</label>
+  <input id="inviteDeviceName" placeholder="e.g. Sarah's iPhone or Living Room iPad">
+  <div class="row" style="margin-top:14px">
+    <button class="primary big" id="pairBtn" onclick="acceptInvite()">Connect This Phone</button>
+  </div>
+  <div id="inviteStatus" class="muted" style="margin-top:10px"></div>
+</div>
+
+<!-- NORMAL SIGN-IN CARD -->
+<div id="connectCard" class="card">
+  <div id="quickSignInWrap">
+    <p class="muted" style="margin-top:0">Sign in to your private family server. Everything stays end-to-end encrypted between your phone and your home box.</p>
+    <div class="row">
+      <button class="primary" id="connectBtn" onclick="connectNode()">Connect to Oikos Home</button>
+      <label for="keyFileInput" style="margin:0;cursor:pointer">
+        <span style="display:inline-block;background:var(--panel-alt);border:1px solid var(--border);border-radius:8px;padding:8px 14px;font-size:0.88rem;font-weight:600;color:var(--text)">Upload Key File (.key)</span>
+      </label>
+      <input id="keyFileInput" type="file" accept=".key,.txt" style="display:none" onchange="handleKeyFileUpload(event)">
+    </div>
+
+    <hr class="divider">
+    <label for="manualPairCode">Have a One-Time Invite Code? (from Primary Adult)</label>
+    <div class="row" style="margin-top:4px">
+      <input id="manualPairCode" class="mono-in" placeholder="OIKOS-XXXX-XXXX" style="flex:1;min-width:170px">
+      <input id="manualPairName" placeholder="Device name (optional)" style="flex:1;min-width:140px">
+      <button class="primary" onclick="redeemManualCode()">Join with Code</button>
+    </div>
+  </div>
+
+  <details id="advancedDetails" style="margin-top:14px">
+    <summary class="muted" style="cursor:pointer">Advanced / Manual Server Details</summary>
+    <label>Home Server Address (Endpoint Ticket or ID)</label>
+    <input id="peer" class="mono-in" placeholder="Auto-filled on home Wi-Fi, or paste endpoint ticket">
+    <label>Relay (leave as "default" for Easy Mode, or enter your private relay URL)</label>
+    <input id="relay" class="mono-in" placeholder="default">
+    <label>Private Key Seed (stored locally on this device)</label>
+    <input id="seed" class="mono-in" placeholder="ed25519-seed:...">
+    <div class="row">
+      <button onclick="genKey()">Generate New Device Key</button>
+    </div>
+  </details>
+  <div id="connOut" class="muted" style="margin-top:10px"></div>
+</div>
+
+<!-- FAMILY DASHBOARD (No Policy Settings Editor in PWA — device keys stay strictly scoped) -->
+<div id="dashboard" class="grid">
+  <!-- URGENT SUCCESSION / KILL-SWITCH BANNER -->
+  <section id="successionBanner" class="card wide urgent">
+    <h2>Emergency Takeover In Progress <span class="badge danger" id="succBadge">—</span></h2>
+    <div id="succDetail" class="muted" style="margin-bottom:10px"></div>
+    <div class="row">
+      <button class="ok" id="vetoBtn" onclick="vetoSuccession()" style="display:none">I'm Okay — Cancel Takeover</button>
+      <button class="primary" id="cosignBtn" onclick="cosignSuccession()" style="display:none">Co-Sign Emergency Takeover</button>
+      <button class="danger-solid" id="finalizeBtn" onclick="finalizeSuccession()" style="display:none">Complete Permanent Takeover</button>
+    </div>
+  </section>
+
+  <!-- ONE-TAP INVITE PHONE CARD (ONLY shown when signed in with the active authority key, e.g. adult1.key) -->
+  <section id="invitePhoneCard" class="card wide highlight">
+    <h2>Invite a Family Phone or Tablet <span class="badge ok">Primary Adult Only</span></h2>
+    <p class="muted" style="margin:0 0 8px">Pick a family member and generate a one-time QR code or link. They simply scan or tap it to connect — no keys or codes to copy.</p>
+    <div class="row">
+      <select id="invOwner" style="width:160px"></select>
+      <input id="invName" placeholder="Phone name (e.g. Mom's iPhone)" style="flex:1;min-width:170px">
+      <select id="invHostMode" style="width:190px">
+        <option value="github">Link: Anywhere (GitHub PWA)</option>
+        <option value="local">Link: This Page URL</option>
+      </select>
+      <button class="primary" onclick="createPhoneInvite()">Create QR &amp; Invite Link</button>
+    </div>
+    <div id="invResult" class="qr-wrap" style="display:none">
+      <div id="invQR" class="qr-box"></div>
+      <div style="flex:1;min-width:220px">
+        <div style="font-size:1.1rem;font-weight:700;letter-spacing:0.04em" id="invCodeOut"></div>
+        <div class="muted" id="invMetaOut" style="margin:4px 0 8px"></div>
+        <input id="invLinkOut" class="mono-in" readonly onclick="this.select()">
+        <div class="row">
+          <button class="primary sm" onclick="copyInviteLink()">Copy One-Tap Link</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Household Leadership <span class="badge" id="activeBadge">—</span></h2>
+    <div class="row">
+      <button class="primary" id="awayBtn" onclick="toggleRank1Away()">Toggle Away Mode</button>
+      <button onclick="checkIn()">Check In Now</button>
+      <button class="danger" onclick="openEmergencyModal()">Emergency Takeover...</button>
+    </div>
+    <table>
+      <thead><tr><th>Rank</th><th>Member</th><th>Role</th><th>Status</th></tr></thead>
+      <tbody id="authBody"></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Guest Mail Invites <span class="badge" id="revCount">0 revoked</span></h2>
+    <div class="row">
+      <input id="mintSender" placeholder="Guest name (e.g. Grandma)" style="flex:1">
+      <button class="primary" onclick="mintToken()">Create Invite</button>
+    </div>
+    <div id="mintOut" class="mono" style="color:var(--ok);margin-top:6px"></div>
+    <div class="row">
+      <input id="revTokenId" class="mono-in" placeholder="mbx_... invite ID to revoke" style="flex:1">
+      <button class="danger" onclick="revokeToken()">Revoke</button>
+    </div>
+  </section>
+
+  <section class="card wide">
+    <h2>Front-Porch Mail Review <span class="badge warn" id="porchBadge">0 waiting</span></h2>
+    <table>
+      <thead><tr><th>Status</th><th>To</th><th>From</th><th>Subject</th><th>Actions</th></tr></thead>
+      <tbody id="mailBody"></tbody>
+    </table>
+  </section>
+
+  <section class="card wide">
+    <h2>Personal Vault &amp; Delivered Mail <span class="badge" id="vaultBadge">—</span></h2>
+    <div class="row">
+      <select id="vaultMember" onchange="loadVault()" style="width:150px"></select>
+      <input id="vaultPrefix" placeholder="Folder filter (e.g. mail/)" style="flex:1">
+      <button onclick="loadVault()">List</button>
+      <button class="sm" onclick="document.getElementById('vaultPrefix').value='mail/';loadVault()">Delivered Mail</button>
+    </div>
+    <table>
+      <thead><tr><th>Item</th><th>Size</th><th>Saved By</th><th></th></tr></thead>
+      <tbody id="vaultBody"></tbody>
+    </table>
+    <div id="vaultViewer" class="viewer">
+      <strong id="vaultViewerTitle" class="mono"></strong>
+      <pre id="vaultViewerBody"></pre>
+    </div>
+    <div class="row">
+      <input id="putVaultPath" placeholder="Note name (e.g. notes/shopping.txt)" style="flex:1">
+      <button class="primary" onclick="saveVault()">Save Note</button>
+    </div>
+    <div class="row"><textarea id="putVaultText" placeholder="Write a private note..."></textarea></div>
+  </section>
+
+  <section class="card wide">
+    <h2>Shared Family Archive <span class="badge ok">Home Only</span></h2>
+    <table>
+      <thead><tr><th>Item</th><th>Size</th><th>Saved By</th><th></th></tr></thead>
+      <tbody id="sharedBody"></tbody>
+    </table>
+    <div id="sharedViewer" class="viewer">
+      <strong id="sharedViewerTitle" class="mono"></strong>
+      <pre id="sharedViewerBody"></pre>
+    </div>
+    <div class="row">
+      <input id="putSharedPath" placeholder="File name (e.g. recipes/bread.txt)" style="flex:1">
+      <button class="primary" onclick="saveShared()">Save to Archive</button>
+    </div>
+    <div class="row"><textarea id="putSharedText" placeholder="Write a note everyone in the family can read..."></textarea></div>
+  </section>
+
+  <section class="card wide">
+    <h2>Activity &amp; Accountability Log (Read-Only) <span class="badge" id="chainBadge">—</span></h2>
+    <div class="row">
+      <select id="lensTarget" onchange="loadLens()" style="width:180px"></select>
+      <button onclick="loadLens()">View Activity</button>
+    </div>
+    <table>
+      <thead><tr><th>#</th><th>Time</th><th>Who</th><th>Activity</th><th>Item</th><th>Proof</th></tr></thead>
+      <tbody id="lensBody"></tbody>
+    </table>
+  </section>
+</div>
+
+<!-- ZERO-TERMINAL EMERGENCY TAKEOVER MODAL -->
+<div id="emergencyModal" class="modal-bg">
+  <div class="modal">
+    <h2>Emergency Permanent Takeover <button class="sm" onclick="closeEmergencyModal()">Close</button></h2>
+    <p class="muted">Use this only if the Primary Adult has passed away or is permanently unable to manage the household. This permanently promotes the Co-Custodian to Primary Adult, revokes the departed adult's devices, and transfers family vault custody.</p>
+
+    <div class="card" style="margin-bottom:12px">
+      <strong style="color:var(--accent)">Option 1: I Have the Emergency Recovery Card (Instant)</strong>
+      <p class="muted" style="margin:6px 0">Upload <code>recovery.key</code> or paste the key from your printed Family Safe Kit. Your recovery key stays right here in your browser and is never uploaded to the server.</p>
+      <div class="row">
+        <label for="recFileInput" style="margin:0;cursor:pointer">
+          <span style="display:inline-block;background:var(--panel-alt);border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:0.84rem;font-weight:600;color:var(--text)">Upload recovery.key</span>
+        </label>
+        <input id="recFileInput" type="file" accept=".key,.txt" style="display:none" onchange="handleRecoveryFile(event)">
+      </div>
+      <label for="recSeedInput">Or paste your recovery key</label>
+      <input id="recSeedInput" class="mono-in" placeholder="ed25519-seed:...">
+      <label for="recNewPrimary">Who should become the new Primary Adult?</label>
+      <select id="recNewPrimary"></select>
+      <label for="recReason">Note for family record (optional)</label>
+      <input id="recReason" value="Permanent emergency household succession">
+      <div class="row">
+        <button class="danger-solid" onclick="executeRecoveryCard()">Activate Instant Permanent Takeover</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:0">
+      <strong>Option 2: I Don't Have the Recovery Card (Waiting Period)</strong>
+      <p class="muted" style="margin:6px 0">Sign in using your Co-Custodian key file (<code>adult2.key</code>) and start a waiting-period takeover. After the safety waiting period (or after Rank 3 co-signs + waiting period), you can finalize control. If the Primary Adult is okay, they can cancel it with one tap at any time.</p>
+      <div class="row">
+        <button class="danger" onclick="initiateWaitingTakeover()">Start Waiting-Period Takeover</button>
+      </div>
+    </div>
+    <div id="emgOut" class="muted" style="margin-top:10px"></div>
+  </div>
+</div>
+
+<script src="./wasm_exec.js"></script>
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+
+let currentStatus = null;
+let pendingInviteParams = null;
+
+const go = new Go();
+const loadWasm = WebAssembly.instantiateStreaming
+  ? WebAssembly.instantiateStreaming(fetch("./oikos-web.wasm"), go.importObject)
+  : fetch("./oikos-web.wasm").then(r => r.arrayBuffer()).then(b => WebAssembly.instantiate(b, go.importObject));
+
+loadWasm.then(async res => {
+  go.run(res.instance);
+  document.getElementById("status").textContent = "Ready (" + window.oikosWeb.version() + " — end-to-end encrypted)";
+  const params = new URLSearchParams(window.location.search);
+
+  // Auto-discover local server endpoint hints if hosted directly by oikosd on home Wi-Fi.
+  let localHint = null;
+  try {
+    const r = await fetch("./node-info.json", {cache: "no-store"});
+    if (r.ok) localHint = await r.json();
+  } catch (_) {}
+
+  const urlPair = (params.get("pair") || "").trim();
+  const urlPeer = (params.get("peer") || "").trim();
+  const urlRelay = (params.get("relay") || "").trim();
+
+  const peerVal = urlPeer || localStorage.getItem("oikos_peer") || (localHint && (localHint.endpoint_id || localHint.ticket)) || "";
+  const relayVal = urlRelay || localStorage.getItem("oikos_relay") || (localHint && localHint.relay_hint) || "default";
+  const seedVal = localStorage.getItem("oikos_seed") || "";
+
+  document.getElementById("peer").value = peerVal;
+  document.getElementById("relay").value = relayVal;
+  document.getElementById("seed").value = seedVal;
+
+  if (localHint && localHint.house_name) {
+    document.getElementById("pageTitle").textContent = localHint.house_name;
+  }
+
+  if (urlPair && peerVal) {
+    pendingInviteParams = {pair: urlPair, peer: peerVal, relay: relayVal};
+    document.getElementById("inviteCard").style.display = "block";
+    document.getElementById("connectCard").style.display = "none";
+  }
+}).catch(err => {
+  document.getElementById("status").textContent = "Could not start secure engine: " + err;
+});
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function decodeB64(b64) {
+  if (!b64) return "";
+  try {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder("utf-8", {fatal: false}).decode(bytes);
+  } catch (_) { return "(binary file)"; }
+}
+
+async function quicAPI(method, path, bodyObj) {
+  const raw = await window.oikosWeb.fetchAPI(method, path, bodyObj ? JSON.stringify(bodyObj) : "");
+  const wrapped = JSON.parse(raw);
+  const data = JSON.parse(wrapped.body || "{}");
+  if (wrapped.status >= 400 || !data.ok) throw new Error(data.error || ("HTTP " + wrapped.status));
+  return data;
+}
+
+function syncSel(id, members, pref) {
+  const sel = document.getElementById(id);
+  if (!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = (members || []).map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+  sel.value = (prev && (members || []).includes(prev)) ? prev : pref;
+}
+
+function genKey() {
+  const k = window.oikosWeb.generateKey();
+  document.getElementById("seed").value = k.seed;
+  localStorage.setItem("oikos_seed", k.seed);
+  document.getElementById("connOut").textContent = 'Generated new device key. Public ID: ' + k.public_key;
+}
+
+function handleKeyFileUpload(evt) {
+  const file = evt.target.files && evt.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const text = String(reader.result || "").trim();
+    document.getElementById("seed").value = text;
+    localStorage.setItem("oikos_seed", text);
+    document.getElementById("connOut").textContent = "Loaded key file " + file.name + ". Connecting...";
+    connectNode();
+  };
+  reader.readAsText(file);
+}
+
+function handleRecoveryFile(evt) {
+  const file = evt.target.files && evt.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById("recSeedInput").value = String(reader.result || "").trim();
+    document.getElementById("emgOut").textContent = "Loaded " + file.name + " locally in your browser.";
+  };
+  reader.readAsText(file);
+}
+
+async function acceptInvite() {
+  if (!pendingInviteParams) return;
+  const btn = document.getElementById("pairBtn");
+  const stEl = document.getElementById("inviteStatus");
+  const devName = document.getElementById("inviteDeviceName").value.trim();
+  btn.disabled = true;
+  btn.textContent = "Pairing this phone securely...";
+  stEl.textContent = "Creating your private device key and connecting to your home server...";
+  try {
+    const res = JSON.parse(await window.oikosWeb.pairAndConnect(
+      pendingInviteParams.peer,
+      pendingInviteParams.relay,
+      pendingInviteParams.pair,
+      devName,
+      "",
+      "oikos-proto/0.1"
+    ));
+    localStorage.setItem("oikos_peer", pendingInviteParams.peer);
+    localStorage.setItem("oikos_relay", pendingInviteParams.relay);
+    localStorage.setItem("oikos_seed", res.seed);
+    document.getElementById("peer").value = pendingInviteParams.peer;
+    document.getElementById("relay").value = pendingInviteParams.relay;
+    document.getElementById("seed").value = res.seed;
+    // Strip one-time invite code from browser address bar
+    window.history.replaceState({}, document.title, window.location.pathname);
+    pendingInviteParams = null;
+    onConnected(res.lease);
+    await refreshAll();
+  } catch (e) {
+    stEl.textContent = "Pairing could not complete: " + e.message;
+    btn.disabled = false;
+    btn.textContent = "Connect This Phone";
+  }
+}
+
+async function redeemManualCode() {
+  const code = document.getElementById("manualPairCode").value.trim();
+  const devName = document.getElementById("manualPairName").value.trim();
+  const peer = document.getElementById("peer").value.trim();
+  const relay = document.getElementById("relay").value.trim() || "default";
+  if (!code) { document.getElementById("connOut").textContent = "Please enter your OIKOS-XXXX-XXXX invite code."; return; }
+  if (!peer) {
+    document.getElementById("advancedDetails").open = true;
+    document.getElementById("connOut").textContent = "Please open the invite link directly or paste your Home Server Address in Advanced Details.";
+    return;
+  }
+  document.getElementById("connOut").textContent = "Pairing this device securely...";
+  try {
+    const res = JSON.parse(await window.oikosWeb.pairAndConnect(peer, relay, code, devName, "", "oikos-proto/0.1"));
+    localStorage.setItem("oikos_peer", peer);
+    localStorage.setItem("oikos_relay", relay);
+    localStorage.setItem("oikos_seed", res.seed);
+    document.getElementById("seed").value = res.seed;
+    onConnected(res.lease);
+    await refreshAll();
+  } catch (e) {
+    document.getElementById("connOut").textContent = "Pairing failed: " + e.message;
+  }
+}
+
+async function connectNode() {
+  const peer = document.getElementById("peer").value.trim();
+  const relay = document.getElementById("relay").value.trim();
+  const seed = document.getElementById("seed").value.trim();
+  if (!peer || !seed) {
+    document.getElementById("advancedDetails").open = true;
+    document.getElementById("connOut").textContent = "Upload your .key file or join using a One-Tap Invite Link from your Primary Adult.";
+    return;
+  }
+  localStorage.setItem("oikos_peer", peer);
+  localStorage.setItem("oikos_relay", relay);
+  localStorage.setItem("oikos_seed", seed);
+  document.getElementById("connOut").textContent = "Connecting to your home server...";
+  try {
+    const res = JSON.parse(await window.oikosWeb.connect(peer, relay, seed, "oikos-proto/0.1"));
+    onConnected(res.lease);
+    await refreshAll();
+  } catch (e) {
+    document.getElementById("connOut").textContent = "Could not connect: " + e.message;
+  }
+}
+
+function onConnected(lease) {
+  document.getElementById("inviteCard").style.display = "none";
+  document.getElementById("connectCard").style.display = "none";
+  document.getElementById("dashboard").style.display = "grid";
+  document.getElementById("topActions").style.display = "flex";
+  document.getElementById("connectedAs").textContent = (lease && lease.owner ? lease.owner : "Signed In") + (lease && lease.device_name ? " (" + lease.device_name + ")" : "");
+  document.getElementById("status").textContent = "Connected securely to your private home server";
+}
+
+function disconnectNode() {
+  window.oikosWeb.disconnect();
+  document.getElementById("dashboard").style.display = "none";
+  document.getElementById("topActions").style.display = "none";
+  document.getElementById("connectCard").style.display = "block";
+  document.getElementById("connOut").textContent = "Signed out.";
+  document.getElementById("status").textContent = "Ready — signed out";
+}
+
+async function refreshAll() {
+  try {
+    const st = await quicAPI("GET", "/api/status");
+    currentStatus = st;
+    if (st.house && st.house.name) {
+      document.getElementById("pageTitle").textContent = st.house.name;
+    }
+
+    const active = st.authority.active;
+    const badge = document.getElementById("activeBadge");
+    badge.textContent = active.member.member_id + (active.is_acting ? " (Acting)" : " (Primary)");
+    badge.className = "badge " + (active.is_acting ? "warn" : "ok");
+
+    // Show the One-Tap Invite Phone card ONLY to the active authority key (e.g. adult1.key).
+    const isActiveAuthKey = Boolean(st.peer.is_authority_key && active.member.member_id === st.peer.member_id);
+    document.getElementById("invitePhoneCard").style.display = isActiveAuthKey ? "block" : "none";
+
+    // Render Urgent Emergency Takeover Banner whenever active
+    const succ = st.succession || {status: "none"};
+    const banner = document.getElementById("successionBanner");
+    if (succ.status === "awaiting_cosign" || succ.status === "pending_veto") {
+      banner.style.display = "block";
+      document.getElementById("succBadge").textContent = succ.status === "awaiting_cosign" ? "AWAITING CO-SIGN" : "WAITING PERIOD";
+      document.getElementById("succDetail").textContent =
+        "Started by " + succ.initiated_by + " to make " + succ.new_primary + " the new Primary Adult." +
+        (succ.executable_after ? " Waiting period ends: " + new Date(succ.executable_after).toLocaleString() : " Waiting for Backup Adult (Rank 3) to co-sign.") +
+        (succ.reason ? " Note: " + succ.reason : "");
+      document.getElementById("vetoBtn").style.display = (st.peer.member_id === succ.departed_member) ? "inline-block" : "none";
+      document.getElementById("cosignBtn").style.display = (st.peer.is_authority_key && succ.status === "awaiting_cosign" && st.peer.member_id !== succ.initiated_by && st.peer.member_id !== succ.departed_member) ? "inline-block" : "none";
+      document.getElementById("finalizeBtn").style.display = (st.peer.is_authority_key && succ.status === "pending_veto" && st.peer.member_id === succ.new_primary) ? "inline-block" : "none";
+    } else {
+      banner.style.display = "none";
+    }
+
+    const r1 = st.authority.chain[0];
+    if (r1) {
+      document.getElementById("awayBtn").textContent = r1.away_mode ? "I'm Back (End Away Mode)" : "I'm Away (Hand Off to Rank 2)";
+    }
+    document.getElementById("authBody").innerHTML = st.authority.chain.map(m => {
+      let s = m.currently_head ? '<span class="badge ok">ACTIVE</span>' : (m.dormant ? '<span class="badge">BACKUP</span>' : '<span class="badge">standby</span>');
+      if (m.away_mode) s = '<span class="badge warn">AWAY</span>';
+      else if (m.timed_out) s = '<span class="badge danger">OFFLINE</span>';
+      return `<tr><td>Rank ${m.rank}</td><td>${esc(m.member_id)}</td><td>${esc(m.role)}</td><td>${s}</td></tr>`;
+    }).join("");
+
+    document.getElementById("porchBadge").textContent = (st.porch_summary.held_for_parent + st.porch_summary.pending) + " waiting";
+    document.getElementById("revCount").textContent = st.revoked_tokens + " revoked";
+
+    syncSel("lensTarget", st.members, st.peer.member_id);
+    syncSel("vaultMember", st.members, st.peer.member_id);
+    syncSel("invOwner", st.members, st.members[1] || st.peer.member_id);
+
+    const candidates = st.authority.chain.slice(1).map(m => m.member_id);
+    syncSel("recNewPrimary", candidates.length ? candidates : st.members, candidates[0] || st.peer.member_id);
+
+    const mail = await quicAPI("GET", "/api/mail");
+    document.getElementById("mailBody").innerHTML = (mail.envelopes || []).length === 0
+      ? '<tr><td colspan="5" class="muted">No incoming mail waiting on the porch.</td></tr>'
+      : mail.envelopes.map(e => {
+          const canT = e.status === "pending" || e.status === "held_for_parent";
+          const label = e.status === "held_for_parent" ? "needs parent OK" : e.status;
+          const act = canT
+            ? `<button class="ok-outline sm" onclick="triage('${esc(e.envelope_id)}','approved')">Approve</button> <button class="danger sm" onclick="triage('${esc(e.envelope_id)}','rejected')">Decline</button>`
+            : `<span class="muted">${esc(e.triaged_by || "")}</span>`;
+          return `<tr><td><span class="badge">${esc(label)}</span></td><td>${esc(e.recipient)}</td><td>${esc(e.sender_label)}</td><td>${esc(e.subject)}</td><td>${act}</td></tr>`;
+        }).join("");
+
+    await Promise.all([loadVault(), loadShared(), loadLens()]);
+  } catch (e) {
+    document.getElementById("status").textContent = "Notice: " + e.message;
+  }
+}
+
+async function createPhoneInvite() {
+  const owner = document.getElementById("invOwner").value;
+  const device_name = document.getElementById("invName").value.trim();
+  const hostMode = document.getElementById("invHostMode").value;
+  const pwa_base_url = hostMode === "local" ? (window.location.origin + window.location.pathname) : "";
+  try {
+    const res = await quicAPI("POST", "/api/pairing/create", {owner, device_name, pwa_base_url});
+    document.getElementById("invResult").style.display = "flex";
+    document.getElementById("invQR").innerHTML = res.qr_svg || "";
+    document.getElementById("invCodeOut").textContent = res.invite.code;
+    document.getElementById("invMetaOut").textContent = "One-time invite for " + res.invite.owner + " — expires in 15 minutes. Scan with your phone camera or text the link below:";
+    document.getElementById("invLinkOut").value = res.invite_url || "";
+  } catch (e) {
+    alert("Could not create invite: " + e.message);
+  }
+}
+
+function copyInviteLink() {
+  const input = document.getElementById("invLinkOut");
+  input.select();
+  if (navigator.clipboard) navigator.clipboard.writeText(input.value).catch(() => {});
+  else document.execCommand("copy");
+}
+
+function openEmergencyModal() {
+  document.getElementById("emgOut").textContent = "";
+  document.getElementById("emergencyModal").style.display = "flex";
+}
+
+function closeEmergencyModal() {
+  document.getElementById("emergencyModal").style.display = "none";
+}
+
+async function executeRecoveryCard() {
+  const recSeed = document.getElementById("recSeedInput").value.trim();
+  const newPrimary = document.getElementById("recNewPrimary").value;
+  const reason = document.getElementById("recReason").value.trim() || "Offline emergency recovery card executed";
+  const departed = currentStatus?.authority?.chain?.[0]?.member_id;
+  const outEl = document.getElementById("emgOut");
+  if (!recSeed) { outEl.textContent = "Please upload recovery.key or paste the key from your Safe Kit."; return; }
+  if (!departed || !newPrimary) { outEl.textContent = "Could not determine household leadership chain."; return; }
+  if (!confirm("Permanently make " + newPrimary + " the Primary Adult, revoke " + departed + "'s devices, and transfer vault custody?")) return;
+  try {
+    const signed = window.oikosWeb.signRecoveryCert(recSeed, departed, newPrimary, reason);
+    if (signed.error) throw new Error(signed.error);
+    const cert = JSON.parse(signed.certificate_json);
+    await quicAPI("POST", "/api/authority/succession/recover", {certificate: cert});
+    document.getElementById("recSeedInput").value = "";
+    closeEmergencyModal();
+    await refreshAll();
+    alert("Permanent takeover complete. " + newPrimary + " is now the Primary Adult.");
+  } catch (e) {
+    outEl.textContent = "Takeover failed: " + e.message;
+  }
+}
+
+async function initiateWaitingTakeover() {
+  const outEl = document.getElementById("emgOut");
+  const reason = prompt("Optional note for family records:", "Primary adult permanently unavailable");
+  if (reason === null) return;
+  try {
+    const res = await quicAPI("POST", "/api/authority/succession/initiate", {reason});
+    closeEmergencyModal();
+    await refreshAll();
+    alert("Takeover request started (" + res.succession.status + ").");
+  } catch (e) {
+    outEl.textContent = e.message;
+  }
+}
+
+async function cosignSuccession() {
+  try {
+    await quicAPI("POST", "/api/authority/succession/cosign");
+    await refreshAll();
+  } catch (e) { alert(e.message); }
+}
+
+async function vetoSuccession() {
+  try {
+    await quicAPI("POST", "/api/authority/succession/veto");
+    await refreshAll();
+  } catch (e) { alert(e.message); }
+}
+
+async function finalizeSuccession() {
+  if (!confirm("Complete permanent takeover now? This promotes the new Primary Adult and revokes the departed adult's devices.")) return;
+  try {
+    await quicAPI("POST", "/api/authority/succession/finalize");
+    await refreshAll();
+  } catch (e) { alert(e.message); }
+}
+
+async function loadVault() {
+  const member = document.getElementById("vaultMember").value;
+  const prefix = document.getElementById("vaultPrefix").value.trim();
+  if (!member) return;
+  try {
+    const res = await quicAPI("GET", "/api/vault/records?member=" + encodeURIComponent(member) + (prefix ? "&prefix=" + encodeURIComponent(prefix) : ""));
+    document.getElementById("vaultBadge").textContent = member + " (" + (res.records || []).length + " items)";
+    document.getElementById("vaultBadge").className = "badge ok";
+    document.getElementById("vaultBody").innerHTML = (res.records || []).map(r =>
+      `<tr><td class="mono">${esc(r.path)}</td><td>${r.size_bytes} B</td><td>${esc(r.updated_by)}</td><td><button class="sm" onclick="viewVault('${esc(member)}','${esc(r.path)}')">Open</button></td></tr>`
+    ).join("") || '<tr><td colspan="4" class="muted">Nothing saved here yet.</td></tr>';
+  } catch (e) {
+    document.getElementById("vaultBadge").textContent = "PRIVATE";
+    document.getElementById("vaultBadge").className = "badge danger";
+    document.getElementById("vaultBody").innerHTML = `<tr><td colspan="4" class="muted">${esc(e.message)}</td></tr>`;
+  }
+}
+
+async function viewVault(member, path) {
+  try {
+    const res = await quicAPI("GET", "/api/vault/record?member=" + encodeURIComponent(member) + "&path=" + encodeURIComponent(path));
+    let txt = decodeB64(res.record.payload);
+    if (path.startsWith("mail/")) {
+      try { const env = JSON.parse(txt); txt = "From: " + env.sender_label + "\nSubject: " + env.subject + "\n\n" + decodeB64(env.body); } catch (_) {}
+    }
+    document.getElementById("vaultViewerTitle").textContent = member + "/" + path;
+    document.getElementById("vaultViewerBody").textContent = txt;
+    document.getElementById("vaultViewer").style.display = "block";
+  } catch (e) { alert(e.message); }
+}
+
+async function saveVault() {
+  const member = document.getElementById("vaultMember").value;
+  const path = document.getElementById("putVaultPath").value.trim();
+  const text = document.getElementById("putVaultText").value;
+  try {
+    await quicAPI("PUT", "/api/vault/record", {member, path, text});
+    document.getElementById("putVaultPath").value = "";
+    document.getElementById("putVaultText").value = "";
+    await Promise.all([loadVault(), loadLens()]);
+  } catch (e) { alert(e.message); }
+}
+
+async function loadShared() {
+  try {
+    const res = await quicAPI("GET", "/api/vault/shared?vault=family_archive");
+    document.getElementById("sharedBody").innerHTML = (res.records || []).map(r =>
+      `<tr><td class="mono">${esc(r.path)}</td><td>${r.size_bytes} B</td><td>${esc(r.updated_by)}</td><td><button class="sm" onclick="viewShared('${esc(r.path)}')">Open</button></td></tr>`
+    ).join("") || '<tr><td colspan="4" class="muted">No shared family notes yet.</td></tr>';
+  } catch (e) { document.getElementById("sharedBody").innerHTML = `<tr><td colspan="4" class="muted">${esc(e.message)}</td></tr>`; }
+}
+
+async function viewShared(path) {
+  try {
+    const res = await quicAPI("GET", "/api/vault/shared?vault=family_archive&path=" + encodeURIComponent(path));
+    document.getElementById("sharedViewerTitle").textContent = "family_archive/" + path;
+    document.getElementById("sharedViewerBody").textContent = decodeB64(res.record.payload);
+    document.getElementById("sharedViewer").style.display = "block";
+  } catch (e) { alert(e.message); }
+}
+
+async function saveShared() {
+  const path = document.getElementById("putSharedPath").value.trim();
+  const text = document.getElementById("putSharedText").value;
+  try {
+    await quicAPI("PUT", "/api/vault/shared", {vault: "family_archive", path, text});
+    document.getElementById("putSharedPath").value = "";
+    document.getElementById("putSharedText").value = "";
+    await Promise.all([loadShared(), loadLens()]);
+  } catch (e) { alert(e.message); }
+}
+
+async function loadLens() {
+  const target = document.getElementById("lensTarget").value;
+  if (!target) return;
+  try {
+    const res = JSON.parse(await window.oikosWeb.queryLens(target, 50));
+    const badge = document.getElementById("chainBadge");
+    badge.textContent = res.chain_valid ? "VERIFIED (" + res.chain_length + ")" : "TAMPERED";
+    badge.className = "badge " + (res.chain_valid ? "ok" : "danger");
+    document.getElementById("lensBody").innerHTML = (res.entries || []).map(e =>
+      `<tr><td>${e.seq}</td><td class="mono">${esc(e.timestamp)}</td><td>${esc(e.actor_id)}</td><td>${esc(e.action)}</td><td class="mono">${esc(e.target)}</td><td class="mono">${esc((e.entry_hash||"").slice(0,12))}…</td></tr>`
+    ).join("") || '<tr><td colspan="6" class="muted">No activity yet.</td></tr>';
+  } catch (e) {
+    document.getElementById("chainBadge").textContent = "PRIVATE";
+    document.getElementById("chainBadge").className = "badge danger";
+    document.getElementById("lensBody").innerHTML = `<tr><td colspan="6" class="muted">${esc(e.message)}</td></tr>`;
+  }
+}
+
+async function toggleRank1Away() {
+  const r1 = currentStatus?.authority?.chain?.[0];
+  if (!r1) return;
+  try {
+    await quicAPI("POST", "/api/authority/away", {member_id: r1.member_id, away_mode: !r1.away_mode});
+    await refreshAll();
+  } catch (e) { alert(e.message); }
+}
+
+async function checkIn() {
+  try { await quicAPI("POST", "/api/authority/checkin"); await refreshAll(); }
+  catch (e) { alert(e.message); }
+}
+
+async function triage(id, decision) {
+  try { await quicAPI("POST", "/api/mail/triage", {envelope_id: id, decision}); await refreshAll(); }
+  catch (e) { alert(e.message); }
+}
+
+async function mintToken() {
+  const sender = document.getElementById("mintSender").value.trim();
+  try {
+    const res = await quicAPI("POST", "/api/mail/tokens/mint", {sender_label: sender});
+    document.getElementById("mintOut").textContent = res.token.token_id + ": " + res.encoded_token;
+    await loadLens();
+  } catch (e) { alert(e.message); }
+}
+
+async function revokeToken() {
+  const id = document.getElementById("revTokenId").value.trim();
+  try { await quicAPI("POST", "/api/mail/tokens/revoke", {token_id: id, reason: "revoked in app"}); await refreshAll(); }
+  catch (e) { alert(e.message); }
+}
+</script>
+</body>
+</html>

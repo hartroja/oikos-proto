@@ -1,0 +1,96 @@
+name: Release Oikos Protocol Binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Cross-Compile & Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify pure-Go vet & test gates
+        run: |
+          CGO_ENABLED=0 go vet ./...
+          GOOS=js GOARCH=wasm CGO_ENABLED=0 go vet ./cmd/oikos-web
+          CGO_ENABLED=0 go test -v ./...
+          go test -race -v ./...
+
+      - name: Build cross-platform artifacts
+        env:
+          CGO_ENABLED: "0"
+          LDFLAGS: "-s -w -X main.version=${{ github.ref_name }}"
+        run: |
+          mkdir -p dist
+
+          # 1. Raspberry Pi 4 / 5 daemon (Linux ARM64)
+          GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="${LDFLAGS}" \
+            -o dist/oikosd-linux-arm64 ./cmd/oikosd
+
+          # 2. Server daemon (Linux AMD64)
+          GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="${LDFLAGS}" \
+            -o dist/oikosd-linux-amd64 ./cmd/oikosd
+
+          # 3. Android Termux client & local QUIC tunnel (Android ARM64)
+          GOOS=android GOARCH=arm64 go build -trimpath -ldflags="${LDFLAGS}" \
+            -o dist/oikosctl-android-arm64 ./cmd/oikosctl
+
+          # 4. Desktop CLI & local QUIC tunnel (Linux AMD64)
+          GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="${LDFLAGS}" \
+            -o dist/oikosctl-linux-amd64 ./cmd/oikosctl
+
+          # 5. Self-hosted pure-Go WebSocket relay (ARM64 & AMD64)
+          GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="${LDFLAGS}" \
+            -o dist/oikos-relay-linux-arm64 ./cmd/oikos-relay
+          GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="${LDFLAGS}" \
+            -o dist/oikos-relay-linux-amd64 ./cmd/oikos-relay
+
+          # 6. iPhone Safari / Browser PWA client (WebAssembly)
+          GOOS=js GOARCH=wasm go build -trimpath -ldflags="${LDFLAGS}" \
+            -o dist/oikos-web.wasm ./cmd/oikos-web
+
+          # Copy matching Go runtime wasm_exec.js and PWA assets
+          GOROOT_PATH="$(go env GOROOT)"
+          if [ -f "${GOROOT_PATH}/lib/wasm/wasm_exec.js" ]; then
+            cp "${GOROOT_PATH}/lib/wasm/wasm_exec.js" dist/wasm_exec.js
+          else
+            cp "${GOROOT_PATH}/misc/wasm/wasm_exec.js" dist/wasm_exec.js
+          fi
+          cp cmd/oikos-web/pwa/index.html dist/index.html
+          cp cmd/oikos-web/pwa/manifest.json dist/manifest.json
+          cp cmd/oikos-web/pwa/sw.js dist/sw.js
+
+          # Generate SHA-256 checksums for all release assets
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+
+      - name: Create GitHub Release and attach artifacts
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/oikosd-linux-arm64
+            dist/oikosd-linux-amd64
+            dist/oikosctl-android-arm64
+            dist/oikosctl-linux-amd64
+            dist/oikos-relay-linux-arm64
+            dist/oikos-relay-linux-amd64
+            dist/oikos-web.wasm
+            dist/wasm_exec.js
+            dist/index.html
+            dist/manifest.json
+            dist/sw.js
+            dist/SHA256SUMS.txt

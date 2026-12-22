@@ -1,0 +1,10 @@
+.git
+dist
+*.key
+*.db
+*.db-wal
+*.db-shm
+vaults
+oikos-config
+coverage.out
+*.test

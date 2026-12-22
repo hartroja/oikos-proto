@@ -1,0 +1,73 @@
+name: Deploy Oikos Web PWA to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build oikos-web WASM PWA
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build WASM PWA bundle
+        env:
+          CGO_ENABLED: "0"
+          GOOS: js
+          GOARCH: wasm
+        run: |
+          mkdir -p pages
+          VERSION="$(git describe --tags --always 2>/dev/null || echo v0.1.0)"
+          go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" \
+            -o pages/oikos-web.wasm ./cmd/oikos-web
+
+          GOROOT_PATH="$(go env GOROOT)"
+          if [ -f "${GOROOT_PATH}/lib/wasm/wasm_exec.js" ]; then
+            cp "${GOROOT_PATH}/lib/wasm/wasm_exec.js" pages/wasm_exec.js
+          else
+            cp "${GOROOT_PATH}/misc/wasm/wasm_exec.js" pages/wasm_exec.js
+          fi
+
+          cp cmd/oikos-web/pwa/index.html pages/index.html
+          cp cmd/oikos-web/pwa/manifest.json pages/manifest.json
+          cp cmd/oikos-web/pwa/sw.js pages/sw.js
+          touch pages/.nojekyll
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
